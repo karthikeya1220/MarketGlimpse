@@ -9,18 +9,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useRouter } from 'next/navigation';
+import { useClerk } from '@clerk/nextjs';
 import { Button } from '@/components/ui/button';
 import { LogOut, User } from 'lucide-react';
 import NavItems from '@/components/NavItems';
-import { signOut } from '@/lib/actions/auth.actions';
 
 const UserDropdown = ({ user }: { user: User }) => {
-  const router = useRouter();
+  const { signOut } = useClerk();
 
   const handleSignOut = async () => {
-    await signOut();
-    router.push('/sign-in');
+    await signOut({ redirectUrl: '/sign-in' });
   };
 
   return (

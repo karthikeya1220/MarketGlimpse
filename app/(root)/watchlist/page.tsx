@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getAuth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getAuthenticatedUser } from '@/lib/auth-user';
 import { getUserWatchlist } from '@/lib/actions/watchlist.actions';
 import { fetchJSON } from '@/lib/actions/finnhub.actions';
 import { formatPrice, formatChangePercent, formatMarketCapValue } from '@/lib/utils';
@@ -31,13 +30,10 @@ async function getStockData(symbol: string) {
 }
 
 export default async function WatchlistPage() {
-  const auth = await getAuth();
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const user = await getAuthenticatedUser();
 
-  if (!session?.user) {
-    redirect('/sign-in');
+  if (!user) {
+    redirect('/sign-in' as never);
   }
 
   const watchlistItems = await getUserWatchlist();

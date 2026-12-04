@@ -1,18 +1,14 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { TrendingUp } from 'lucide-react';
-import { getAuth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 const Layout = async ({ children }: { children: React.ReactNode }) => {
-  const requestHeaders = await headers();
-  const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-
-  if (session?.user) redirect('/dashboard');
+  const { userId } = await auth();
+  if (userId) redirect('/dashboard');
 
   return (
     <main className="auth-layout">

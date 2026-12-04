@@ -4,8 +4,6 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   NEXT_PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
-  BETTER_AUTH_SECRET: z.string().min(32).default('build-placeholder-min-32-characters-long-123'),
-  BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//).default('mongodb://localhost:27017/build-placeholder'),
   FINNHUB_API_KEY: z.string().min(1).default('build-placeholder'),
   GEMINI_API_KEY: z.string().min(1).default('build-placeholder'),
@@ -19,7 +17,6 @@ export type Env = z.infer<typeof envSchema>;
 
 // Known placeholder values that must never be used in production runtime
 const PLACEHOLDERS = new Set([
-  'build-placeholder-min-32-characters-long-123',
   'build-placeholder',
   'build@example.com',
 ]);
@@ -37,7 +34,6 @@ function validateEnv(): Env {
     _env = envSchema.parse({
       ...process.env,
       NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || vercelOrigin,
-      BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || vercelOrigin,
     });
 
     // At runtime in production, reject known placeholder values for core infra.
@@ -47,7 +43,6 @@ function validateEnv(): Env {
     const isRuntime = !!process.env.NEXT_RUNTIME && !isBuild;
     if (isRuntime && process.env.NODE_ENV === 'production') {
       const fatalKeys: string[] = [];
-      if (PLACEHOLDERS.has(_env.BETTER_AUTH_SECRET)) fatalKeys.push('BETTER_AUTH_SECRET');
       if (PLACEHOLDERS.has(_env.MONGODB_URI)) fatalKeys.push('MONGODB_URI');
       if (fatalKeys.length > 0) {
         throw new Error(

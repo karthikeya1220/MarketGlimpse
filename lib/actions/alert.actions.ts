@@ -3,8 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { PriceAlertModel, type PriceAlert } from '@/database/models/alert.model';
 import { logger } from '@/lib/logger';
-import { getAuth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getAuthenticatedUser } from '@/lib/auth-user';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { env } from '@/lib/env';
 import { sendPriceAlertEmail } from '@/lib/nodemailer';
@@ -59,16 +58,12 @@ export async function getUserAlerts(): Promise<PriceAlert[]> {
   try {
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return [];
     }
 
-    const alerts = await PriceAlertModel.find({ userId: session.user.id })
+    const alerts = await PriceAlertModel.find({ userId: user.id })
       .sort({ createdAt: -1 })
       .lean();
     
@@ -92,18 +87,14 @@ export async function createPriceAlert(data: CreateAlertData): Promise<ActionRes
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     // Check if similar alert already exists
     const existing = await PriceAlertModel.findOne({
-      userId: session.user.id,
+      userId: user.id,
       symbol: d.symbol,
       targetPrice: d.targetPrice,
       condition: d.condition,
@@ -116,7 +107,7 @@ export async function createPriceAlert(data: CreateAlertData): Promise<ActionRes
     }
 
     await PriceAlertModel.create({
-      userId: session.user.id,
+      userId: user.id,
       symbol: d.symbol,
       company: d.company,
       targetPrice: d.targetPrice,
@@ -127,7 +118,7 @@ export async function createPriceAlert(data: CreateAlertData): Promise<ActionRes
       createdAt: new Date(),
     });
 
-    logger.info(`Created price alert for ${d.symbol} for user ${session.user.id}`);
+    logger.info(`Created price alert for ${d.symbol} for user ${user.id}`);
     return successResult(undefined, 'Alert created successfully');
   } catch (err) {
     logger.error('Failed to create price alert', err instanceof Error ? err : new Error(String(err)));
@@ -144,25 +135,21 @@ export async function deleteAlert(alertId: string): Promise<ActionResult<void>> 
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const result = await PriceAlertModel.deleteOne({
       _id: alertId,
-      userId: session.user.id,
+      userId: user.id,
     });
 
     if (result.deletedCount === 0) {
       return errorResult('Alert not found', 'NOT_FOUND');
     }
 
-    logger.info(`Deleted alert ${alertId} for user ${session.user.id}`);
+    logger.info(`Deleted alert ${alertId} for user ${user.id}`);
     return successResult(undefined, 'Alert deleted');
   } catch (err) {
     logger.error('Failed to delete alert', err instanceof Error ? err : new Error(String(err)));
@@ -179,17 +166,13 @@ export async function toggleAlert(alertId: string, isActive: boolean): Promise<A
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const result = await PriceAlertModel.updateOne(
-      { _id: alertId, userId: session.user.id },
+      { _id: alertId, userId: user.id },
       { $set: { isActive } }
     );
 
@@ -197,7 +180,7 @@ export async function toggleAlert(alertId: string, isActive: boolean): Promise<A
       return errorResult('Alert not found', 'NOT_FOUND');
     }
 
-    logger.info(`Toggled alert ${alertId} to ${isActive} for user ${session.user.id}`);
+    logger.info(`Toggled alert ${alertId} to ${isActive} for user ${user.id}`);
     return successResult(undefined, isActive ? 'Alert activated' : 'Alert deactivated');
   } catch (err) {
     logger.error('Failed to toggle alert', err instanceof Error ? err : new Error(String(err)));

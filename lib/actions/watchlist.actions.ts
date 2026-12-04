@@ -3,8 +3,8 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { Watchlist, type WatchlistItem } from '@/database/models/watchlist.model';
 import { logger } from '@/lib/logger';
-import { getAuth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getAuthenticatedUser } from '@/lib/auth-user';
+import { clerkClient } from '@clerk/nextjs/server';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { addToWatchlistSchema, removeFromWatchlistSchema, symbolSchema } from '@/lib/validations/watchlist';
 
@@ -12,18 +12,10 @@ export async function getWatchlistSymbolsByEmail(email: string): Promise<string[
   if (!email) return [];
 
   try {
-    const mongoose = await connectToDatabase();
-    const db = mongoose.connection.db;
-    if (!db) throw new Error('MongoDB connection not found');
-
-    // Better Auth stores users in the "user" collection
-    const user = await db
-      .collection('user')
-      .findOne<{ _id?: unknown; id?: string; email?: string }>({ email });
-
-    if (!user) return [];
-
-    const userId = (user.id as string) || String(user._id || '');
+    await connectToDatabase();
+    const client = await clerkClient();
+    const { data: users } = await client.users.getUserList({ emailAddress: [email], limit: 1 });
+    const userId = users[0]?.id;
     if (!userId) return [];
 
     const items = await Watchlist.find({ userId }, { symbol: 1 }).lean();
@@ -37,17 +29,13 @@ export async function getWatchlistSymbolsByEmail(email: string): Promise<string[
 export async function getUserWatchlist(): Promise<WatchlistItem[]> {
   try {
     await connectToDatabase();
-    
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
 
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return [];
     }
 
-    const items = await Watchlist.find({ userId: session.user.id })
+    const items = await Watchlist.find({ userId: user.id })
       .sort({ addedAt: -1 })
       .lean();
     
@@ -70,18 +58,14 @@ export async function addToWatchlist(symbol: string, company: string): Promise<A
     const { symbol: validSymbol, company: validCompany } = parsed.data;
 
     await connectToDatabase();
-    
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
 
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const existing = await Watchlist.findOne({
-      userId: session.user.id,
+      userId: user.id,
       symbol: validSymbol,
     });
 
@@ -90,13 +74,13 @@ export async function addToWatchlist(symbol: string, company: string): Promise<A
     }
 
     await Watchlist.create({
-      userId: session.user.id,
+      userId: user.id,
       symbol: validSymbol,
       company: validCompany,
       addedAt: new Date(),
     });
 
-    logger.info(`Added ${validSymbol} to watchlist for user ${session.user.id}`);
+    logger.info(`Added ${validSymbol} to watchlist for user ${user.id}`);
     return successResult(undefined, 'Added to watchlist');
   } catch (err) {
     logger.error('Failed to add to watchlist', err instanceof Error ? err : new Error(String(err)));
@@ -113,18 +97,14 @@ export async function removeFromWatchlist(symbol: string): Promise<ActionResult<
     const { symbol: validSymbol } = parsed.data;
 
     await connectToDatabase();
-    
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
 
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const result = await Watchlist.deleteOne({
-      userId: session.user.id,
+      userId: user.id,
       symbol: validSymbol,
     });
 
@@ -132,7 +112,7 @@ export async function removeFromWatchlist(symbol: string): Promise<ActionResult<
       return errorResult('Stock not found in watchlist', 'NOT_FOUND');
     }
 
-    logger.info(`Removed ${validSymbol} from watchlist for user ${session.user.id}`);
+    logger.info(`Removed ${validSymbol} from watchlist for user ${user.id}`);
     return successResult(undefined, 'Removed from watchlist');
   } catch (err) {
     logger.error('Failed to remove from watchlist', err instanceof Error ? err : new Error(String(err)));
@@ -153,19 +133,15 @@ export async function updateWatchlistNotes(symbol: string, notes: string): Promi
     }
 
     await connectToDatabase();
-    
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
 
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const result = await Watchlist.updateOne(
       {
-        userId: session.user.id,
+        userId: user.id,
         symbol: validSymbol,
       },
       {
@@ -177,7 +153,7 @@ export async function updateWatchlistNotes(symbol: string, notes: string): Promi
       return errorResult('Stock not found in watchlist', 'NOT_FOUND');
     }
 
-    logger.info(`Updated notes for ${validSymbol} in watchlist for user ${session.user.id}`);
+    logger.info(`Updated notes for ${validSymbol} in watchlist for user ${user.id}`);
     return successResult(undefined, 'Notes updated');
   } catch (err) {
     logger.error('Failed to update watchlist notes', err instanceof Error ? err : new Error(String(err)));
@@ -194,13 +170,9 @@ export async function updateWatchlistTags(symbol: string, tags: string[]): Promi
     const validSymbol = parsed.data;
 
     await connectToDatabase();
-    
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
 
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
@@ -212,7 +184,7 @@ export async function updateWatchlistTags(symbol: string, tags: string[]): Promi
 
     const result = await Watchlist.updateOne(
       {
-        userId: session.user.id,
+        userId: user.id,
         symbol: validSymbol,
       },
       {
@@ -224,7 +196,7 @@ export async function updateWatchlistTags(symbol: string, tags: string[]): Promi
       return errorResult('Stock not found in watchlist', 'NOT_FOUND');
     }
 
-    logger.info(`Updated tags for ${validSymbol} in watchlist for user ${session.user.id}`);
+    logger.info(`Updated tags for ${validSymbol} in watchlist for user ${user.id}`);
     return successResult(undefined, 'Tags updated');
   } catch (err) {
     logger.error('Failed to update watchlist tags', err instanceof Error ? err : new Error(String(err)));

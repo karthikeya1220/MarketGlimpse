@@ -3,8 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { Portfolio, type PortfolioHolding } from '@/database/models/portfolio.model';
 import { logger } from '@/lib/logger';
-import { getAuth } from '@/lib/better-auth/auth';
-import { headers } from 'next/headers';
+import { getAuthenticatedUser } from '@/lib/auth-user';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { env } from '@/lib/env';
 import { addToPortfolioSchema, updatePortfolioHoldingSchema, holdingIdSchema } from '@/lib/validations/portfolio';
@@ -60,16 +59,12 @@ export async function getUserPortfolio(): Promise<PortfolioHoldingWithMetrics[]>
   try {
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return [];
     }
 
-    const holdings = await Portfolio.find({ userId: session.user.id })
+    const holdings = await Portfolio.find({ userId: user.id })
       .sort({ addedAt: -1 })
       .lean();
     
@@ -121,18 +116,14 @@ export async function addToPortfolio(data: AddPortfolioData): Promise<ActionResu
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const d = parsed.data;
     await Portfolio.create({
-      userId: session.user.id,
+      userId: user.id,
       symbol: d.symbol,
       company: d.company,
       quantity: d.quantity,
@@ -142,7 +133,7 @@ export async function addToPortfolio(data: AddPortfolioData): Promise<ActionResu
       addedAt: new Date(),
     });
 
-    logger.info(`Added ${d.symbol} to portfolio for user ${session.user.id}`);
+    logger.info(`Added ${d.symbol} to portfolio for user ${user.id}`);
     return successResult(undefined, 'Added to portfolio');
   } catch (err) {
     logger.error('Failed to add to portfolio', err instanceof Error ? err : new Error(String(err)));
@@ -167,12 +158,8 @@ export async function updatePortfolioHolding(
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
@@ -189,7 +176,7 @@ export async function updatePortfolioHolding(
     }
 
     const result = await Portfolio.updateOne(
-      { _id: holdingId, userId: session.user.id },
+      { _id: holdingId, userId: user.id },
       { $set: updateData }
     );
 
@@ -197,7 +184,7 @@ export async function updatePortfolioHolding(
       return errorResult('Holding not found', 'NOT_FOUND');
     }
 
-    logger.info(`Updated portfolio holding ${holdingId} for user ${session.user.id}`);
+    logger.info(`Updated portfolio holding ${holdingId} for user ${user.id}`);
     return successResult(undefined, 'Holding updated');
   } catch (err) {
     logger.error('Failed to update portfolio holding', err instanceof Error ? err : new Error(String(err)));
@@ -214,25 +201,21 @@ export async function removeFromPortfolio(holdingId: string): Promise<ActionResu
 
     await connectToDatabase();
     
-    const auth = await getAuth();
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return errorResult('Not authenticated', 'AUTH_ERROR');
     }
 
     const result = await Portfolio.deleteOne({
       _id: holdingId,
-      userId: session.user.id,
+      userId: user.id,
     });
 
     if (result.deletedCount === 0) {
       return errorResult('Holding not found', 'NOT_FOUND');
     }
 
-    logger.info(`Removed holding ${holdingId} from portfolio for user ${session.user.id}`);
+    logger.info(`Removed holding ${holdingId} from portfolio for user ${user.id}`);
     return successResult(undefined, 'Removed from portfolio');
   } catch (err) {
     logger.error('Failed to remove from portfolio', err instanceof Error ? err : new Error(String(err)));

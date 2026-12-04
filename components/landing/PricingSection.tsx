@@ -171,7 +171,7 @@ export default function PricingSection() {
                   </Button>
                 </a>
               ) : (
-                <Link href={plan.href as '/sign-up'} className="block">
+                <Link href={plan.href as never} className="block">
                   <Button
                     className={`w-full ${
                       plan.popular

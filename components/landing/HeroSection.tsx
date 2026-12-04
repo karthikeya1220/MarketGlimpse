@@ -61,7 +61,7 @@ export default function HeroSection() {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="flex flex-col items-center space-y-4 sm:flex-row sm:space-y-0 sm:space-x-4"
           >
-            <Link href="/sign-up">
+            <Link href={'/sign-up' as never}>
               <Button size="lg" className="text-white bg-blue-600 hover:bg-blue-700 group">
                 Start Free Trial
                 <ArrowRight className="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1" />

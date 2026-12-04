@@ -55,12 +55,12 @@ export default function LandingPage() {
 
           {/* Desktop CTA Buttons */}
           <div className="items-center hidden space-x-4 md:flex">
-            <Link href="/sign-in">
+            <Link href={'/sign-in' as never}>
               <Button variant="ghost" className="text-gray-300 hover:text-white">
                 Sign In
               </Button>
             </Link>
-            <Link href="/sign-up">
+            <Link href={'/sign-up' as never}>
               <Button className="bg-blue-600 hover:bg-blue-700">
                 Get Started
                 <ArrowRight className="w-4 h-4 ml-2" />
@@ -96,12 +96,12 @@ export default function LandingPage() {
                 </a>
               ))}
               <div className="pt-4 space-y-3 border-t border-gray-800">
-                <Link href="/sign-in" className="block">
+                <Link href={'/sign-in' as never} className="block">
                   <Button variant="ghost" className="w-full text-gray-300 hover:text-white">
                     Sign In
                   </Button>
                 </Link>
-                <Link href="/sign-up" className="block">
+                <Link href={'/sign-up' as never} className="block">
                   <Button className="w-full bg-blue-600 hover:bg-blue-700">
                     Get Started
                     <ArrowRight className="w-4 h-4 ml-2" />
