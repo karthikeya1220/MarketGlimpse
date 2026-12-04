@@ -3,7 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { PriceAlertModel, type PriceAlert } from '@/database/models/alert.model';
 import { logger } from '@/lib/logger';
-import { auth } from '@/lib/better-auth/auth';
+import { getAuth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { env } from '@/lib/env';
@@ -59,6 +59,7 @@ export async function getUserAlerts(): Promise<PriceAlert[]> {
   try {
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -91,6 +92,7 @@ export async function createPriceAlert(data: CreateAlertData): Promise<ActionRes
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -142,6 +144,7 @@ export async function deleteAlert(alertId: string): Promise<ActionResult<void>> 
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -176,6 +179,7 @@ export async function toggleAlert(alertId: string, isActive: boolean): Promise<A
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });

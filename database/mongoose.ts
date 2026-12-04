@@ -2,8 +2,6 @@ import mongoose from 'mongoose';
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
 
-const MONGODB_URI = env.MONGODB_URI;
-
 declare global {
   var mongooseCache: {
     conn: typeof mongoose | null;
@@ -18,13 +16,16 @@ if (!cached) {
 }
 
 export const connectToDatabase = async () => {
-  if (cached.conn) return cached.conn;
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
+  }
 
   if (!cached.promise) {
+    const MONGODB_URI = env.MONGODB_URI;
     const opts = {
       bufferCommands: false,
-      maxPoolSize: 10, // Add connection pool limit
-      minPoolSize: 2,
+      maxPoolSize: 10,
+      minPoolSize: 0, // Serverless-friendly: avoid holding idle connections per lambda
       socketTimeoutMS: 45000,
       serverSelectionTimeoutMS: 5000,
       family: 4, // Use IPv4
@@ -36,16 +37,19 @@ export const connectToDatabase = async () => {
   try {
     cached.conn = await cached.promise;
 
-    // Add connection event listeners
-    mongoose.connection.on('error', (err) => {
-      logger.error('MongoDB connection error', err);
-    });
+    if (mongoose.connection.listenerCount('error') === 0) {
+      mongoose.connection.on('error', (err) => {
+        logger.error('MongoDB connection error', err);
+      });
+    }
 
-    mongoose.connection.on('disconnected', () => {
-      logger.warn('MongoDB disconnected');
-      cached.conn = null;
-      cached.promise = null;
-    });
+    if (mongoose.connection.listenerCount('disconnected') === 0) {
+      mongoose.connection.on('disconnected', () => {
+        logger.warn('MongoDB disconnected');
+        cached.conn = null;
+        cached.promise = null;
+      });
+    }
   } catch (err) {
     cached.promise = null;
     throw err;

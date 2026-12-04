@@ -3,7 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { Portfolio, type PortfolioHolding } from '@/database/models/portfolio.model';
 import { logger } from '@/lib/logger';
-import { auth } from '@/lib/better-auth/auth';
+import { getAuth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { env } from '@/lib/env';
@@ -60,6 +60,7 @@ export async function getUserPortfolio(): Promise<PortfolioHoldingWithMetrics[]>
   try {
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -120,6 +121,7 @@ export async function addToPortfolio(data: AddPortfolioData): Promise<ActionResu
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -165,6 +167,7 @@ export async function updatePortfolioHolding(
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -211,6 +214,7 @@ export async function removeFromPortfolio(holdingId: string): Promise<ActionResu
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });

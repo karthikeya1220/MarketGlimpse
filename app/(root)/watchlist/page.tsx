@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { auth } from '@/lib/better-auth/auth';
+import { getAuth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { getUserWatchlist } from '@/lib/actions/watchlist.actions';
 import { fetchJSON } from '@/lib/actions/finnhub.actions';
@@ -31,6 +31,7 @@ async function getStockData(symbol: string) {
 }
 
 export default async function WatchlistPage() {
+  const auth = await getAuth();
   const session = await auth.api.getSession({
     headers: await headers(),
   });

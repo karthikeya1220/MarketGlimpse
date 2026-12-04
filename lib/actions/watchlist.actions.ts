@@ -3,7 +3,7 @@
 import { connectToDatabase } from '@/database/mongoose';
 import { Watchlist, type WatchlistItem } from '@/database/models/watchlist.model';
 import { logger } from '@/lib/logger';
-import { auth } from '@/lib/better-auth/auth';
+import { getAuth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { type ActionResult, successResult, errorResult } from '@/lib/action-types';
 import { addToWatchlistSchema, removeFromWatchlistSchema, symbolSchema } from '@/lib/validations/watchlist';
@@ -38,6 +38,7 @@ export async function getUserWatchlist(): Promise<WatchlistItem[]> {
   try {
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -70,6 +71,7 @@ export async function addToWatchlist(symbol: string, company: string): Promise<A
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -112,6 +114,7 @@ export async function removeFromWatchlist(symbol: string): Promise<ActionResult<
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -151,6 +154,7 @@ export async function updateWatchlistNotes(symbol: string, notes: string): Promi
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -191,6 +195,7 @@ export async function updateWatchlistTags(symbol: string, tags: string[]): Promi
 
     await connectToDatabase();
     
+    const auth = await getAuth();
     const session = await auth.api.getSession({
       headers: await headers(),
     });

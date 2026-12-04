@@ -1,6 +1,6 @@
 'use server';
 
-import { auth } from '@/lib/better-auth/auth';
+import { getAuth } from '@/lib/better-auth/auth';
 import { inngest } from '@/lib/inngest/client';
 import { headers } from 'next/headers';
 import { signUpSchema, signInSchema } from '@/lib/validations/auth';
@@ -21,6 +21,7 @@ export const signUpWithEmail = async (data: SignUpFormData): Promise<ActionResul
     // Validate input
     const validatedData = signUpSchema.parse(data);
 
+    const auth = await getAuth();
     const response = await auth.api.signUpEmail({
       body: {
         email: validatedData.email,
@@ -77,6 +78,7 @@ export const signInWithEmail = async (data: SignInFormData): Promise<ActionResul
     // Validate input
     const validatedData = signInSchema.parse(data);
 
+    const auth = await getAuth();
     const response = await auth.api.signInEmail({
       body: {
         email: validatedData.email,
@@ -102,6 +104,7 @@ export const signInWithEmail = async (data: SignInFormData): Promise<ActionResul
 
 export const signOut = async (): Promise<ActionResult<void>> => {
   try {
+    const auth = await getAuth();
     await auth.api.signOut({ headers: await headers() });
     return successResult(undefined, 'Signed out successfully');
   } catch (error) {
