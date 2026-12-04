@@ -1,5 +1,6 @@
 import { getUserPortfolio, getPortfolioSummary } from '@/lib/actions/portfolio.actions';
 import { PortfolioStats } from '@/components/PortfolioStats';
+import { PortfolioAnalytics } from '@/components/PortfolioAnalytics';
 import { PortfolioHoldingCard } from '@/components/PortfolioHoldingCard';
 import { AddPortfolioDialog } from '@/components/AddPortfolioDialog';
 import { Briefcase, TrendingUp } from 'lucide-react';
@@ -7,10 +8,6 @@ import { Briefcase, TrendingUp } from 'lucide-react';
 export const dynamic = 'force-dynamic';
 export default async function PortfolioPage() {
   const holdings = await getUserPortfolio();
-  
-  // TODO: Fetch current prices from Finnhub and calculate P/L
-  // For now, showing holdings without live prices
-  
   const summary = await getPortfolioSummary(holdings);
 
   return (
@@ -44,6 +41,9 @@ export default async function PortfolioPage() {
         <>
           {/* Portfolio Stats */}
           <PortfolioStats summary={summary} />
+
+          {/* Portfolio Allocation & Risk */}
+          <PortfolioAnalytics summary={summary} />
 
           {/* Holdings Grid */}
           <div>

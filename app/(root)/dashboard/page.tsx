@@ -1,5 +1,5 @@
 import TradingViewWidget from '@/components/TradingViewWidget';
-import DashboardStats from '@/components/DashboardStats';
+import DashboardStats, { type MarketStatItem } from '@/components/DashboardStats';
 import { RecentlyViewedStocks } from '@/components/RecentlyViewedStocks';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -8,10 +8,50 @@ import {
   MARKET_OVERVIEW_WIDGET_CONFIG,
   TOP_STORIES_WIDGET_CONFIG,
 } from '@/lib/constants';
+import { fetchJSON } from '@/lib/actions/finnhub.actions';
+import { env } from '@/lib/env';
+import { formatPrice, formatChangePercent } from '@/lib/utils';
 import { BarChart3, TrendingUp, Newspaper, LineChart } from 'lucide-react';
 
-const Dashboard = () => {
+const INDEX_PROXIES = [
+  { symbol: 'SPY', title: 'S&P 500 (SPY)' },
+  { symbol: 'DIA', title: 'Dow Jones (DIA)' },
+  { symbol: 'QQQ', title: 'NASDAQ (QQQ)' },
+  { symbol: 'IWM', title: 'Russell 2000 (IWM)' },
+];
+
+async function getMarketIndexStats(): Promise<MarketStatItem[]> {
+  const token = env.FINNHUB_API_KEY;
+  return Promise.all(
+    INDEX_PROXIES.map(async ({ symbol, title }) => {
+      try {
+        const quote = await fetchJSON<{ c?: number; dp?: number }>(
+          `https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${token}`,
+          60
+        );
+        const price = quote.c && quote.c > 0 ? formatPrice(quote.c) : 'N/A';
+        const dp = quote.dp ?? 0;
+        return {
+          title,
+          value: price,
+          change: quote.dp !== undefined ? formatChangePercent(dp) : '--',
+          isPositive: dp >= 0,
+        };
+      } catch {
+        return {
+          title,
+          value: 'N/A',
+          change: '--',
+          isPositive: true,
+        };
+      }
+    })
+  );
+}
+
+const Dashboard = async () => {
   const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
+  const marketStats = await getMarketIndexStats();
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -27,7 +67,7 @@ const Dashboard = () => {
       </div>
 
       {/* Stats Section */}
-      <DashboardStats />
+      <DashboardStats items={marketStats} />
 
       {/* Recently Viewed Stocks */}
       <RecentlyViewedStocks />

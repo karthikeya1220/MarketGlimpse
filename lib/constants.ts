@@ -1,8 +1,11 @@
 export const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/search', label: 'Search' },
+  { href: '/screener', label: 'Screener' },
+  { href: '/compare', label: 'Compare' },
   { href: '/watchlist', label: 'Watchlist' },
   { href: '/portfolio', label: 'Portfolio' },
+  { href: '/alerts', label: 'Alerts' },
 ];
 
 // Sign-up form select options

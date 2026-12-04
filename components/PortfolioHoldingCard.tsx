@@ -1,10 +1,26 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { TrendingUp, TrendingDown, Edit, Trash2, Calendar, DollarSign } from 'lucide-react';
-import { removeFromPortfolio, type PortfolioHoldingWithMetrics } from '@/lib/actions/portfolio.actions';
+import {
+  removeFromPortfolio,
+  updatePortfolioHolding,
+  type PortfolioHoldingWithMetrics,
+} from '@/lib/actions/portfolio.actions';
 import { toast } from 'sonner';
 import Link from 'next/link';
 
@@ -15,7 +31,33 @@ interface PortfolioHoldingCardProps {
 }
 
 export function PortfolioHoldingCard({ holding, index, onUpdate }: PortfolioHoldingCardProps) {
+  const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editQty, setEditQty] = useState(String(holding.quantity));
+  const [editPrice, setEditPrice] = useState(String(holding.buyPrice));
+  const [editNotes, setEditNotes] = useState(holding.notes || '');
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    const result = await updatePortfolioHolding(holding._id.toString(), {
+      quantity: parseFloat(editQty),
+      buyPrice: parseFloat(editPrice),
+      notes: editNotes,
+    });
+    setIsSaving(false);
+
+    if (result.success) {
+      toast.success('Holding updated');
+      setEditOpen(false);
+      router.refresh();
+      onUpdate?.();
+    } else {
+      toast.error(result.error || 'Failed to update holding');
+    }
+  };
 
   const isProfitable = (holding.profitLoss || 0) >= 0;
   const changeClass = isProfitable ? 'text-teal-400' : 'text-red-500';
@@ -69,15 +111,69 @@ export function PortfolioHoldingCard({ holding, index, onUpdate }: PortfolioHold
             </Link>
 
             <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled
-                title="Edit (Coming Soon)"
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
+              <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    title="Edit holding"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[400px]">
+                  <form onSubmit={handleSaveEdit}>
+                    <DialogHeader>
+                      <DialogTitle>Edit {holding.symbol}</DialogTitle>
+                      <DialogDescription>Update shares, average buy price, or notes.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor={`qty-${holding._id}`}>Shares</Label>
+                        <Input
+                          id={`qty-${holding._id}`}
+                          type="number"
+                          step="any"
+                          min="0.01"
+                          value={editQty}
+                          onChange={(e) => setEditQty(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor={`price-${holding._id}`}>Buy Price ($)</Label>
+                        <Input
+                          id={`price-${holding._id}`}
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={editPrice}
+                          onChange={(e) => setEditPrice(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor={`notes-${holding._id}`}>Notes</Label>
+                        <Input
+                          id={`notes-${holding._id}`}
+                          value={editNotes}
+                          onChange={(e) => setEditNotes(e.target.value)}
+                          placeholder="Investment thesis..."
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" disabled={isSaving}>
+                        {isSaving ? 'Saving...' : 'Save'}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
               <Button
                 variant="ghost"
                 size="icon"

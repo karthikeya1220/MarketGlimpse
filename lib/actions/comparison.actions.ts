@@ -3,6 +3,7 @@
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
 import { comparisonSymbolsSchema } from '@/lib/validations/comparison';
+import { fetchJSON } from '@/lib/actions/finnhub.actions';
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
 const FINNHUB_API_KEY = env.FINNHUB_API_KEY;
@@ -57,60 +58,26 @@ export async function getStockComparisonData(symbols: string[]): Promise<StockCo
   const data = await Promise.all(
     validSymbols.map(async (symbol) => {
       try {
-        // Fetch quote data
-        const quoteUrl = `${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API_KEY}`;
-        const quoteResponse = await fetch(quoteUrl, {
-          cache: 'no-store',
-          next: { revalidate: 0 }
-        });
+        const [quote, profile, metricsData] = await Promise.all([
+          fetchJSON<FinnhubQuote>(
+            `${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API_KEY}`,
+            60
+          ),
+          fetchJSON<FinnhubProfile>(
+            `${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API_KEY}`,
+            3600
+          ).catch(() => null),
+          fetchJSON<{ metric?: FinnhubMetrics }>(
+            `${FINNHUB_BASE_URL}/stock/metric?symbol=${encodeURIComponent(symbol)}&metric=all&token=${FINNHUB_API_KEY}`,
+            3600
+          ).catch(() => null),
+        ]);
 
-        if (!quoteResponse.ok) {
-          throw new Error(`Failed to fetch quote for ${symbol}`);
-        }
-
-        const quote: FinnhubQuote = await quoteResponse.json();
-
-        // Fetch profile data for company name and market cap
-        const profileUrl = `${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API_KEY}`;
-        const profileResponse = await fetch(profileUrl, {
-          cache: 'no-store',
-          next: { revalidate: 0 }
-        });
-
-        let company = symbol;
-        let marketCap: number | undefined;
-
-        if (profileResponse.ok) {
-          const profile: FinnhubProfile = await profileResponse.json();
-          company = profile.name || symbol;
-          marketCap = profile.marketCapitalization;
-        }
-
-        // Fetch basic financials for P/E ratio and 52-week high/low
-        const metricsUrl = `${FINNHUB_BASE_URL}/stock/metric?symbol=${encodeURIComponent(symbol)}&metric=all&token=${FINNHUB_API_KEY}`;
-        const metricsResponse = await fetch(metricsUrl, {
-          cache: 'no-store',
-          next: { revalidate: 0 }
-        });
-
-        let peRatio: number | undefined;
-        let week52High: number | undefined;
-        let week52Low: number | undefined;
-
-        if (metricsResponse.ok) {
-          const metricsData = await metricsResponse.json();
-          const metrics: FinnhubMetrics = metricsData.metric;
-          
-          if (metrics) {
-            week52High = metrics['52WeekHigh'];
-            week52Low = metrics['52WeekLow'];
-            peRatio = metrics['peNormalizedAnnual'];
-          }
-        }
+        const metrics = metricsData?.metric;
 
         return {
           symbol: symbol.toUpperCase(),
-          company,
+          company: profile?.name || symbol,
           currentPrice: quote.c,
           change: quote.d,
           changePercent: quote.dp,
@@ -118,10 +85,10 @@ export async function getStockComparisonData(symbols: string[]): Promise<StockCo
           low: quote.l,
           open: quote.o,
           previousClose: quote.pc,
-          marketCap,
-          peRatio,
-          week52High,
-          week52Low,
+          marketCap: profile?.marketCapitalization,
+          peRatio: metrics?.peNormalizedAnnual,
+          week52High: metrics?.['52WeekHigh'],
+          week52Low: metrics?.['52WeekLow'],
         };
       } catch (error) {
         logger.error(

@@ -4,11 +4,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ArrowLeft, TrendingUp, TrendingDown, Share2, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import WatchlistButton from '@/components/WatchlistButton';
+import { CreateAlertDialog } from '@/components/CreateAlertDialog';
 
 interface StockHeaderProps {
   symbol: string;
   company?: string;
   price?: string;
+  numericPrice?: number;
   change?: number;
   changePercent?: number;
   isInWatchlist?: boolean;
@@ -18,6 +20,7 @@ const StockHeader = ({
   symbol, 
   company, 
   price, 
+  numericPrice,
   change, 
   changePercent,
   isInWatchlist = false 
@@ -103,9 +106,9 @@ const StockHeader = ({
             </div>
 
             {/* Price and Actions */}
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
               {price && (
-                <div className="text-right">
+                <div className="text-right mr-1">
                   <p className="text-sm text-gray-500 mb-1">Current Price</p>
                   <p className="text-3xl font-bold text-gray-100">{price}</p>
                   {change !== undefined && (
@@ -115,6 +118,12 @@ const StockHeader = ({
                   )}
                 </div>
               )}
+
+              <CreateAlertDialog
+                symbol={symbol}
+                company={company || symbol}
+                currentPrice={numericPrice}
+              />
 
               <WatchlistButton
                 symbol={symbol}

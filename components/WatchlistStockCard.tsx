@@ -6,6 +6,7 @@ import { TrendingUp, TrendingDown, ArrowRight, ExternalLink } from 'lucide-react
 import WatchlistButton from '@/components/WatchlistButton';
 import { StockNotes } from '@/components/StockNotes';
 import { StockTags } from '@/components/StockTags';
+import { CreateAlertDialog } from '@/components/CreateAlertDialog';
 
 interface WatchlistStockCardProps {
   item: StockWithData;
@@ -129,6 +130,12 @@ const WatchlistStockCard = ({ item, index, onUpdate }: WatchlistStockCardProps) 
               symbol={item.symbol} 
               initialTags={item.tags} 
               onUpdate={onUpdate}
+            />
+            <CreateAlertDialog
+              symbol={item.symbol}
+              company={item.company}
+              currentPrice={item.currentPrice}
+              compact
             />
             <Link
               href={`/stocks/${item.symbol}`}

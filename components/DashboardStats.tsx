@@ -45,42 +45,43 @@ const StatCard = ({ title, value, change, isPositive, icon }: StatCardProps) => 
   );
 };
 
-const DashboardStats = () => {
-  const stats = [
-    {
-      title: 'S&P 500',
-      value: '5,917.11',
-      change: '+0.56%',
-      isPositive: true,
-      icon: <TrendingUp className="h-6 w-6 text-teal-400" />,
-    },
-    {
-      title: 'Dow Jones',
-      value: '44,296.51',
-      change: '+0.97%',
-      isPositive: true,
-      icon: <Activity className="h-6 w-6 text-teal-400" />,
-    },
-    {
-      title: 'NASDAQ',
-      value: '18,983.46',
-      change: '+0.16%',
-      isPositive: true,
-      icon: <DollarSign className="h-6 w-6 text-teal-400" />,
-    },
-    {
-      title: 'Russell 2000',
-      value: '2,304.22',
-      change: '-0.02%',
-      isPositive: false,
-      icon: <TrendingDown className="h-6 w-6 text-red-500" />,
-    },
+export interface MarketStatItem {
+  title: string;
+  value: string;
+  change: string;
+  isPositive: boolean;
+}
+
+const DEFAULT_ICONS = [
+  <TrendingUp key="sp" className="h-6 w-6" />,
+  <Activity key="dia" className="h-6 w-6" />,
+  <DollarSign key="qqq" className="h-6 w-6" />,
+  <TrendingUp key="iwm" className="h-6 w-6" />,
+];
+
+const DashboardStats = ({ items }: { items?: MarketStatItem[] }) => {
+  const stats = items && items.length > 0 ? items : [
+    { title: 'S&P 500 (SPY)', value: '--', change: '--', isPositive: true },
+    { title: 'Dow Jones (DIA)', value: '--', change: '--', isPositive: true },
+    { title: 'NASDAQ (QQQ)', value: '--', change: '--', isPositive: true },
+    { title: 'Russell 2000 (IWM)', value: '--', change: '--', isPositive: true },
   ];
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
       {stats.map((stat, index) => (
-        <StatCard key={index} {...stat} />
+        <StatCard
+          key={stat.title}
+          title={stat.title}
+          value={stat.value}
+          change={stat.change}
+          isPositive={stat.isPositive}
+          icon={
+            <span className={stat.isPositive ? 'text-teal-400' : 'text-red-500'}>
+              {DEFAULT_ICONS[index % DEFAULT_ICONS.length]}
+            </span>
+          }
+        />
       ))}
     </div>
   );

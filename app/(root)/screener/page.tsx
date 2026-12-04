@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Filter, Search, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Filter, Search, TrendingUp, TrendingDown, Loader2, GitCompareArrows, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +26,27 @@ interface UIFilters {
   changeMax: string;
 }
 
+const PRESETS: { label: string; filters: UIFilters }[] = [
+  {
+    label: 'Mega-Cap Tech',
+    filters: { priceMin: '', priceMax: '', marketCap: 'mega', sector: 'technology', changeMin: '', changeMax: '' },
+  },
+  {
+    label: 'Top Gainers (+2%+)',
+    filters: { priceMin: '', priceMax: '', marketCap: 'all', sector: 'all', changeMin: '2', changeMax: '' },
+  },
+  {
+    label: 'Oversold Dips (-2%-)',
+    filters: { priceMin: '', priceMax: '', marketCap: 'all', sector: 'all', changeMin: '', changeMax: '-2' },
+  },
+  {
+    label: 'Large-Cap Finance',
+    filters: { priceMin: '', priceMax: '', marketCap: 'large', sector: 'finance', changeMin: '', changeMax: '' },
+  },
+];
+
 export default function ScreenerPage() {
+  const router = useRouter();
   const [filters, setFilters] = useState<UIFilters>({
     priceMin: '',
     priceMax: '',
@@ -38,30 +59,33 @@ export default function ScreenerPage() {
   const [results, setResults] = useState<ScreenerResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [sortBy, setSortBy] = useState<'change-desc' | 'change-asc' | 'cap-desc' | 'price-desc' | 'symbol-asc'>('cap-desc');
+  const [selected, setSelected] = useState<string[]>([]);
 
-  const handleSearch = async () => {
+  const runSearch = async (activeFilters: UIFilters) => {
     setLoading(true);
     setHasSearched(true);
+    setSelected([]);
 
     // Convert UI filters to API filters
     const apiFilters: ScreenerFilters = {};
 
-    if (filters.priceMin) {
-      apiFilters.priceMin = parseFloat(filters.priceMin);
+    if (activeFilters.priceMin) {
+      apiFilters.priceMin = parseFloat(activeFilters.priceMin);
     }
-    if (filters.priceMax) {
-      apiFilters.priceMax = parseFloat(filters.priceMax);
+    if (activeFilters.priceMax) {
+      apiFilters.priceMax = parseFloat(activeFilters.priceMax);
     }
-    if (filters.changeMin) {
-      apiFilters.changeMin = parseFloat(filters.changeMin);
+    if (activeFilters.changeMin) {
+      apiFilters.changeMin = parseFloat(activeFilters.changeMin);
     }
-    if (filters.changeMax) {
-      apiFilters.changeMax = parseFloat(filters.changeMax);
+    if (activeFilters.changeMax) {
+      apiFilters.changeMax = parseFloat(activeFilters.changeMax);
     }
 
     // Market cap ranges (in billions)
-    if (filters.marketCap !== 'all') {
-      switch (filters.marketCap) {
+    if (activeFilters.marketCap !== 'all') {
+      switch (activeFilters.marketCap) {
         case 'mega':
           apiFilters.marketCapMin = 200;
           break;
@@ -79,8 +103,8 @@ export default function ScreenerPage() {
       }
     }
 
-    if (filters.sector !== 'all') {
-      apiFilters.sector = filters.sector;
+    if (activeFilters.sector !== 'all') {
+      apiFilters.sector = activeFilters.sector;
     }
 
     try {
@@ -90,6 +114,40 @@ export default function ScreenerPage() {
       setLoading(false);
     }
   };
+
+  const handleSearch = () => runSearch(filters);
+
+  const applyPreset = (presetFilters: UIFilters) => {
+    setFilters(presetFilters);
+    runSearch(presetFilters);
+  };
+
+  const toggleSelect = (symbol: string) => {
+    setSelected((prev) =>
+      prev.includes(symbol)
+        ? prev.filter((s) => s !== symbol)
+        : prev.length < 4
+        ? [...prev, symbol]
+        : prev
+    );
+  };
+
+  const sortedResults = useMemo(() => {
+    const copy = [...results];
+    switch (sortBy) {
+      case 'change-desc':
+        return copy.sort((a, b) => b.changePercent - a.changePercent);
+      case 'change-asc':
+        return copy.sort((a, b) => a.changePercent - b.changePercent);
+      case 'price-desc':
+        return copy.sort((a, b) => b.price - a.price);
+      case 'symbol-asc':
+        return copy.sort((a, b) => a.symbol.localeCompare(b.symbol));
+      case 'cap-desc':
+      default:
+        return copy.sort((a, b) => b.marketCap - a.marketCap);
+    }
+  }, [results, sortBy]);
 
   const resetFilters = () => {
     setFilters({
@@ -113,6 +171,25 @@ export default function ScreenerPage() {
         <p className="text-gray-400 text-base md:text-lg">
           Find stocks based on your criteria
         </p>
+      </div>
+
+      {/* Presets */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-gray-400 flex items-center gap-1 mr-1">
+          <Sparkles className="h-3.5 w-3.5 text-yellow-500" />
+          Presets:
+        </span>
+        {PRESETS.map((preset) => (
+          <Button
+            key={preset.label}
+            variant="outline"
+            size="sm"
+            onClick={() => applyPreset(preset.filters)}
+            disabled={loading}
+          >
+            {preset.label}
+          </Button>
+        ))}
       </div>
 
       {/* Filters */}
@@ -227,10 +304,36 @@ export default function ScreenerPage() {
 
       {/* Results */}
       <Card className="border-gray-600 bg-gray-800/50">
-        <CardHeader>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="text-lg">
             {loading ? 'Searching...' : `Results (${results.length})`}
           </CardTitle>
+          {results.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {selected.length > 0 && (
+                <Button
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => router.push(`/compare?symbols=${selected.join(',')}`)}
+                >
+                  <GitCompareArrows className="h-4 w-4" />
+                  Compare ({selected.length}/4)
+                </Button>
+              )}
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+                <SelectTrigger className="w-[170px] h-9">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cap-desc">Market Cap (High)</SelectItem>
+                  <SelectItem value="change-desc">Change % (High)</SelectItem>
+                  <SelectItem value="change-asc">Change % (Low)</SelectItem>
+                  <SelectItem value="price-desc">Price (High)</SelectItem>
+                  <SelectItem value="symbol-asc">Symbol (A-Z)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -252,13 +355,27 @@ export default function ScreenerPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {results.map((stock) => (
-                <Link
+              {sortedResults.map((stock) => {
+                const isSelected = selected.includes(stock.symbol);
+                return (
+                <div
                   key={stock.symbol}
-                  href={`/stocks/${stock.symbol}`}
-                  className="block"
+                  className={`border rounded-lg p-4 transition-colors flex items-center gap-3 ${
+                    isSelected ? 'border-yellow-500 bg-yellow-500/5' : 'border-gray-700 hover:border-yellow-500/60'
+                  }`}
                 >
-                  <div className="border border-gray-700 rounded-lg p-4 hover:border-yellow-500 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleSelect(stock.symbol)}
+                    disabled={!isSelected && selected.length >= 4}
+                    aria-label={`Select ${stock.symbol} for comparison`}
+                    className="h-4 w-4 accent-yellow-500 cursor-pointer flex-shrink-0"
+                  />
+                  <Link
+                    href={`/stocks/${stock.symbol}`}
+                    className="block flex-1 min-w-0"
+                  >
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
@@ -308,9 +425,10 @@ export default function ScreenerPage() {
                         </div>
                       </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                </div>
+                );
+              })}
             </div>
           )}
         </CardContent>

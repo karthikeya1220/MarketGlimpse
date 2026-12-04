@@ -1,6 +1,9 @@
 import TradingViewWidget from "@/components/TradingViewWidget";
 import StockHeader from "@/components/StockHeader";
 import { StockViewTracker } from "@/components/StockViewTracker";
+import { StockNotes } from "@/components/StockNotes";
+import { StockTags } from "@/components/StockTags";
+import { AddPortfolioDialog } from "@/components/AddPortfolioDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -11,6 +14,10 @@ import {
   COMPANY_PROFILE_WIDGET_CONFIG,
   COMPANY_FINANCIALS_WIDGET_CONFIG,
 } from "@/lib/constants";
+import { fetchJSON } from "@/lib/actions/finnhub.actions";
+import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
+import { env } from "@/lib/env";
+import { formatPrice } from "@/lib/utils";
 import { 
   BarChart3, 
   TrendingUp, 
@@ -20,21 +27,74 @@ import {
   DollarSign 
 } from "lucide-react";
 
+async function getStockDetailsData(symbol: string) {
+  const token = env.FINNHUB_API_KEY;
+  const upper = symbol.toUpperCase();
+
+  const [quote, profile, watchlist] = await Promise.all([
+    fetchJSON<{ c?: number; d?: number; dp?: number }>(
+      `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(upper)}&token=${token}`,
+      60
+    ).catch(() => null),
+    fetchJSON<{ name?: string; finnhubIndustry?: string }>(
+      `https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(upper)}&token=${token}`,
+      3600
+    ).catch(() => null),
+    getUserWatchlist().catch(() => []),
+  ]);
+
+  const watchlistItem = watchlist.find((item) => item.symbol === upper);
+
+  return {
+    symbol: upper,
+    company: profile?.name || watchlistItem?.company || upper,
+    numericPrice: quote?.c && quote.c > 0 ? quote.c : undefined,
+    price: quote?.c && quote.c > 0 ? formatPrice(quote.c) : undefined,
+    change: quote?.d,
+    changePercent: quote?.dp,
+    isInWatchlist: Boolean(watchlistItem),
+    notes: watchlistItem?.notes,
+    tags: watchlistItem?.tags,
+  };
+}
+
 export default async function StockDetails({ params }: StockDetailsPageProps) {
   const { symbol } = await params;
   const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
+  const details = await getStockDetailsData(symbol);
 
   return (
     <div className="space-y-6 md:space-y-8 animate-fade-in">
       {/* Track this stock view */}
-      <StockViewTracker symbol={symbol.toUpperCase()} name={symbol.toUpperCase()} />
+      <StockViewTracker symbol={details.symbol} name={details.company} />
       
       {/* Stock Header */}
       <StockHeader 
-        symbol={symbol.toUpperCase()} 
-        company={symbol.toUpperCase()}
-        isInWatchlist={false}
+        symbol={details.symbol} 
+        company={details.company}
+        price={details.price}
+        numericPrice={details.numericPrice}
+        change={details.change}
+        changePercent={details.changePercent}
+        isInWatchlist={details.isInWatchlist}
       />
+
+      {/* Quick Actions & Watchlist Notes/Tags */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {details.isInWatchlist && (
+            <>
+              <StockNotes symbol={details.symbol} initialNotes={details.notes} />
+              <StockTags symbol={details.symbol} initialTags={details.tags} />
+            </>
+          )}
+        </div>
+        <AddPortfolioDialog
+          defaultSymbol={details.symbol}
+          defaultCompany={details.company}
+          defaultPrice={details.numericPrice}
+        />
+      </div>
 
       {/* Symbol Info Widget */}
       <Card className="border-gray-600 bg-gray-800/50">

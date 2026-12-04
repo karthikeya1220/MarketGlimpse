@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,17 +30,31 @@ interface CreateAlertDialogProps {
   company?: string;
   currentPrice?: number;
   onSuccess?: () => void;
+  compact?: boolean;
 }
 
-export function CreateAlertDialog({ symbol = '', company = '', currentPrice, onSuccess }: CreateAlertDialogProps) {
+export function CreateAlertDialog({ symbol = '', company = '', currentPrice, onSuccess, compact = false }: CreateAlertDialogProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState<CreateAlertData>({
     symbol,
     company,
-    targetPrice: currentPrice || 0,
+    targetPrice: currentPrice ? Number(currentPrice.toFixed(2)) : 0,
     condition: 'above',
   });
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      setFormData({
+        symbol,
+        company,
+        targetPrice: currentPrice ? Number(currentPrice.toFixed(2)) : 0,
+        condition: 'above',
+      });
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +66,7 @@ export function CreateAlertDialog({ symbol = '', company = '', currentPrice, onS
     if (result.success) {
       toast.success('Price alert created successfully');
       setOpen(false);
+      router.refresh();
       onSuccess?.();
     } else {
       toast.error(result.error || 'Failed to create alert');
@@ -58,12 +74,18 @@ export function CreateAlertDialog({ symbol = '', company = '', currentPrice, onS
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Bell className="h-4 w-4" />
-          Set Alert
-        </Button>
+        {compact ? (
+          <Button variant="outline" size="icon" className="h-9 w-9" title={`Set price alert for ${symbol}`}>
+            <Bell className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="gap-2">
+            <Bell className="h-4 w-4" />
+            Set Alert
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <form onSubmit={handleSubmit}>

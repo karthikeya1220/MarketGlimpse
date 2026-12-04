@@ -18,17 +18,25 @@ import { addToPortfolio, type AddPortfolioData } from '@/lib/actions/portfolio.a
 import { toast } from 'sonner';
 
 interface AddPortfolioDialogProps {
+  defaultSymbol?: string;
+  defaultCompany?: string;
+  defaultPrice?: number;
   onSuccess?: () => void;
 }
 
-export function AddPortfolioDialog({ onSuccess }: AddPortfolioDialogProps) {
+export function AddPortfolioDialog({
+  defaultSymbol = '',
+  defaultCompany = '',
+  defaultPrice,
+  onSuccess,
+}: AddPortfolioDialogProps) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState<AddPortfolioData>({
-    symbol: '',
-    company: '',
+    symbol: defaultSymbol,
+    company: defaultCompany,
     quantity: 0,
-    buyPrice: 0,
+    buyPrice: defaultPrice ? Number(defaultPrice.toFixed(2)) : 0,
     buyDate: new Date().toISOString().split('T')[0] || '',
     notes: '',
   });
