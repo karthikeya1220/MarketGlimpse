@@ -5,9 +5,12 @@ import { getAuth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+export const dynamic = 'force-dynamic';
+
 const Layout = async ({ children }: { children: React.ReactNode }) => {
+  const requestHeaders = await headers();
   const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: requestHeaders });
 
   if (session?.user) redirect('/dashboard');
 
